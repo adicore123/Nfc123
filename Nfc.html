@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>סורק NFC אינטרנטי</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            padding: 40px 20px;
+            background-color: #f4f7f6;
+            color: #333;
+        }
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+        }
+        p {
+            color: #7f8c8d;
+            font-size: 16px;
+        }
+        button {
+            padding: 15px 40px;
+            font-size: 18px;
+            font-weight: bold;
+            background-color: #3498db;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-top: 20px;
+            width: 100%;
+        }
+        button:hover {
+            background-color: #2980b9;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        #output {
+            margin-top: 30px;
+            padding: 20px;
+            background: #fcfcfc;
+            border: 1px solid #eaeded;
+            border-radius: 8px;
+            text-align: right;
+            min-height: 100px;
+            word-break: break-all;
+        }
+        .error { color: #e74c3c; font-weight: bold; }
+        .success { color: #2ecc71; font-weight: bold; }
+        .info { color: #f39c12; }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>סורק צ'יפים NFC</h1>
+        <p>לחץ על הכפתור והצמד את תג ה-NFC לגב המכשיר</p>
+        
+        <button id="scanBtn">הפעל סורק NFC</button>
+
+        <div id="output">הודעות מערכת ותוכן התג יופיעו כאן...</div>
+    </div>
+
+    <script>
+        const scanBtn = document.getElementById('scanBtn');
+        const output = document.getElementById('output');
+
+        // בדיקה אם הדפדפן והמכשיר תומכים ב-Web NFC
+        if ('NDEFReader' in window) {
+            scanBtn.addEventListener('click', async () => {
+                output.innerHTML = "<span class='info'>מפעיל את הסורק... אנא הצמד את התג לגב הטלפון.</span>";
+
+                try {
+                    const ndef = new NDEFReader();
+                    
+                    // הפעלת הסריקה (המערכת תבקש מהמשתמש אישור גישה ל-NFC בפעם הראשונה)
+                    await ndef.scan();
+                    
+                    output.innerHTML = "<span class='success'>הסורק פעיל ומחכה לתג! הצמד אותו כעת.</span>";
+
+                    // אירוע שמופעל בכל פעם שמזוהה ומפוענח תג NFC
+                    ndef.addEventListener("reading", ({ message, serialNumber }) => {
+                        let htmlContent = `<h3>✓ תג נסרק בהצלחה!</h3>`;
+                        htmlContent += `<p><b>מספר סידורי של הצ'יפ (ID):</b> <code style="background:#eee; padding:2px 6px; border-radius:4px;">${serialNumber}</code></p>`;
+                        htmlContent += `<hr style="border:0; border-top:1px solid #eee; margin:15px 0;">`;
+                        
+                        // לולאה שעוברת על הרשומות (Records) שנמצאות בתוך הצ'יפ
+                        for (const record of message.records) {
+                            htmlContent += `<p><b>סוג רשומה:</b> ${record.recordType}</p>`;
+                            
+                            // פענוח המידע במידה ומדובר בטקסט פשוט
+                            if (record.recordType === "text") {
+                                const textDecoder = new TextDecoder(record.encoding);
+                                htmlContent += `<p><b>תוכן הטקסט:</b> <strong>${textDecoder.decode(record.data)}</strong></p>`;
+                            } 
+                            // פענוח המידע במידה ומדובר בקישור (URL)
+                            else if (record.recordType === "url") {
+                                const textDecoder = new TextDecoder();
+                                const url = textDecoder.decode(record.data);
+                                htmlContent += `<p><b>קישור שנמצא:</b> <a href="${url}" target="_blank">${url}</a></p>`;
+                            } else {
+                                htmlContent += `<p><i>(סוג מידע לא מוכר או מידע בינארי)</i></p>`;
+                            }
+                        }
+                        
+                        output.innerHTML = htmlContent;
+                    });
+
+                    // אירוע שמופעל אם המכשיר זיהה תג אך נכשל בקריאת המידע מתוכו
+                    ndef.addEventListener("readingerror", () => {
+                        output.innerHTML = "<span class='error'>שגיאה: זיהיתי תג, אך לא ניתן לקרוא את המידע מתוכו. נסה שוב או השתמש בתג אחר.</span>";
+                    });
+
+                } catch (error) {
+                    output.innerHTML = `<span class='error'>שגיאה בהפעלת הסורק: ${error.message}</span>`;
+                }
+            });
+        } else {
+            // חסימת הכפתור במידה והדפדפן/מכשיר לא תומך
+            scanBtn.disabled = true;
+            output.innerHTML = "<span class='error'>הדפדפן או המכשיר הנוכחי אינם תומכים ב-Web NFC.<br><small>דרישות: דפדפן כרום (Chrome) באנדרואיד, וחיבור אתר מאובטח (HTTPS).</small></span>";
+        }
+    </script>
+</body>
+</html>
